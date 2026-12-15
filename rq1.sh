@@ -9,4 +9,6 @@ for f in $(find $Moot -name '*.csv'); do
 done |
   grep -v -e Scrum1k -e home_data_for_ml_course | sort |
   xargs -P 8 -I{} pypy3 enuf.py -file {} -planners |
-  sort -n | fmt -70
+  sort -n |
+  awk '{a[NR]=$0} END {q=int((NR+3)/4)
+       for(i=1;i<=NR;i++) printf "%s%s", a[i], (i%q && i<NR) ? " " : "\n"}'
