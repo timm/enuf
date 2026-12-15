@@ -36,12 +36,53 @@ pypy3 enuf.py   [-<i>key</i> <i>value</i> ...] [-<i>test</i> ...]
 <p>
 <b>enuf</b> is one small Python file, no dependencies, that does
 multi-objective optimization, planning, classification and regression
-over tabular data, from very few labels (default: 45). Column types
-are read from the csv header: uppercase first letter = numeric;
-trailing <b>+</b>/<b>-</b> = goal to maximize/minimize; <b>!</b> =
-class; <b>X</b> = ignore. Arguments are processed left to right:
-<b>-key value</b> sets an option; <b>-name</b> runs
-<b>test_name</b>, reseeding first.
+over tabular data, from very few labels (default: 45). Arguments are
+processed left to right: <b>-key value</b> sets an option;
+<b>-name</b> runs <b>test_name</b>, reseeding first.
+</p>
+<p>The process, in one breath:</p>
+<ol style="margin:.4em 0 .4em 4ch">
+<li><b>acquire</b>: label a few random rows; then, up to the budget,
+    label the pool row nearest the best labels' centroid and furthest
+    from the rest's (best/rest active learning).</li>
+<li><b>plan</b>: sort the labels by distance to heaven; contrast the
+    best sqrt(n) against the rest, scoring each (column, bin) by how
+    far its rows beat the other group; keep the positive scores as one
+    ranked list. A plan moves a row into the list's first k bins.</li>
+<li><b>predict</b> (when asked): classify and regress with an
+    ensemble of random-projection index trees over binned rows, 1nn
+    within each leaf.</li>
+</ol>
+<p>
+Everything downstream — distance, bins, trees — sees <b>y</b> values
+only through the purchased labels.
+</p>
+
+<h2>Data format</h2>
+<p>
+csv, where the header carries the instructions. The column name says
+how to treat the column; the code never needs a schema. From
+auto93.csv, 398 cars:
+</p>
+<pre>
+Clndrs,Volume,HpX,Model,origin,Lbs-,Acc+,Mpg+
+8,304,193,70,1,4732,18.5,10
+...
+</pre>
+<dl>
+<dt>Upper case first letter</dt>
+    <dd>numeric column (Clndrs, Lbs-); else symbolic (origin)</dd>
+<dt>trailing <b>-</b> or <b>+</b></dt>
+    <dd>a goal, to minimize or maximize (Lbs-, Acc+, Mpg+)</dd>
+<dt>trailing <b>!</b></dt> <dd>the class to predict</dd>
+<dt>trailing <b>X</b></dt> <dd>ignore this column (HpX)</dd>
+</dl>
+<p>
+So this file has 4 x columns to reason from, 3 y goals to optimize,
+and one to skip. Cells holding <b>?</b> are missing values. A row's
+<b>distance to heaven</b> (d2h) is its y columns' normalized distance
+to the ideal (1 for each +, 0 for each -); smaller is better, and
+<b>win</b> rescales it so 0 = an average row, 100 = the best row.
 </p>
 
 <h2>Installation</h2>
@@ -57,6 +98,12 @@ runs the test suite an order of magnitude faster than CPython.
 </p>
 
 <h2>Options</h2>
+<p>
+Four families: what to label (<b>-start -budget -pool</b>), how to
+check (<b>-check -testRatio</b>), how to learn (<b>-bins -cuts
+-voters -cap -rcap</b>), how to measure distance (<b>-p</b>).
+Defaults are the paper's settings; most results need no tuning.
+</p>
 <dl>
 <dt>-file F</dt>   <dd>csv table to load (default:
                        ~/gits/moot/optimize/misc/auto93.csv)</dd>
@@ -74,18 +121,32 @@ runs the test suite an order of magnitude faster than CPython.
 <dt>-rcap I</dt>   <dd>training rows, regress (default: 1000)</dd>
 </dl>
 
-<h2>Commands</h2>
+<h2>Test suite</h2>
+<p>
+The tests are the documentation of record: each <b>test_x</b> in
+enuf.py is a worked example, run from the command line as <b>-x</b>.
+Each reseeds first, so runs are reproducible; several also assert, so
+<b>-all</b> doubles as a regression suite (seconds under pypy3).
+</p>
 <dl>
 <dt>-the</dt>      <dd>print the current options</dd>
-<dt>-tbl</dt>      <dd>load a table; show its shape and middle row</dd>
-<dt>-dist</dt>     <dd>distance sanity checks and nearest neighbours</dd>
-<dt>-classify</dt> <dd>ensemble vs 1nn accuracy on three class tasks</dd>
-<dt>-regress</dt>  <dd>ensemble vs 1nn error on three regressions</dd>
-<dt>-acquire</dt>  <dd>active learning vs random labelling</dd>
-<dt>-planner</dt>  <dd>show one table's plan rules and their win gain</dd>
-<dt>-planners</dt> <dd>5x2 cross-val of the planner; prints the mean
-                       win gain as a rounded percent</dd>
-<dt>-all</dt>      <dd>run every test</dd>
+<dt>-tbl</dt>      <dd>load a table; show its shape and middle row;
+                       assert Num/Sym summaries</dd>
+<dt>-dist</dt>     <dd>distance sanity checks (identity, 0..1 range)
+                       and a row's nearest/farthest neighbours</dd>
+<dt>-classify</dt> <dd>ensemble vs 1nn accuracy on iris, diabetes,
+                       soybean</dd>
+<dt>-regress</dt>  <dd>ensemble vs 1nn error on three regressions;
+                       asserts the ensemble beats guessing the
+                       mean</dd>
+<dt>-acquire</dt>  <dd>active learning vs random labelling at the
+                       same label budget</dd>
+<dt>-planner</dt>  <dd>one table's top plan rules, and their win
+                       gain on held-out rows</dd>
+<dt>-planners</dt> <dd>5x2 cross-val of acquire + planner; prints
+                       the mean win gain as a rounded percent
+                       (rq1.sh maps this over 60 tables)</dd>
+<dt>-all</dt>      <dd>run every test, reseeding before each</dd>
 </dl>
 
 <h2>Examples</h2>
@@ -115,6 +176,9 @@ bash rq1.sh
 MOOT data: <a href="https://github.com/timm/moot">github.com/timm/moot</a>.
 Dev repo: <a href="https://github.com/timm/enuf-dev">github.com/timm/enuf-dev</a>.
 Source listing: <a href="https://timm.github.io/enuf/index.html">docs/index.html</a>.
+Tutorial on the sibling core.py (same kernel, call graph + lessons):
+<a href="https://claude.ai/code/artifact/ab72894e-a9b3-4df6-b3e4-244f3e938923">core.py
+call graph and tutorial</a>.
 </p>
 
 <h2>Author</h2>
