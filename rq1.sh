@@ -11,4 +11,4 @@ done |
   xargs -P 8 -I{} pypy3 enuf.py -file {} -planners |
   sort -n |
   awk '{a[NR]=$0} END {q=int((NR+3)/4)
-       for(i=1;i<=NR;i++) printf "%s%s", a[i], (i%q && i<NR) ? " " : "\n"}'
+       for(i=1;i<=NR;i++) printf "%3s%s", a[i], (i%q && i<NR) ? " " : "\n"}'
