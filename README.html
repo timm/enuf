@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>enuf(1)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { color-scheme: light dark }
+  body { font: 15px/1.5 "JetBrains Mono", Menlo, Monaco, monospace;
+         max-width: 78ch; margin: 2em auto; padding: 0 1em }
+  h1 { font-size: 1em; display: flex; justify-content: space-between;
+       border: 0; margin: 0 0 1.5em }
+  h2 { font-size: 1em; margin: 1.6em 0 .4em; text-transform: uppercase }
+  h2 + * { margin-left: 4ch }
+  p, pre, dl, ul { margin: .4em 0 .4em 4ch }
+  pre { overflow-x: auto; padding: .5em 0 }
+  dt { font-weight: 700; margin-top: .6em }
+  dd { margin-left: 4ch }
+  b, dt { font-weight: 700 }
+  a { color: inherit }
+  footer { display: flex; justify-content: space-between;
+           margin-top: 2.5em; font-size: .9em }
+</style>
+
+<h1><span>ENUF(1)</span> <span>User Commands</span> <span>ENUF(1)</span></h1>
+
+<h2>Name</h2>
+<p><b>enuf</b> — just enough to regress, classify, optimize, plan,
+and explain</p>
+
+<h2>Synopsis</h2>
+<pre>
+python3 -m enuf [-<i>key</i> <i>value</i> ...] [-<i>test</i> ...]
+pypy3 enuf.py   [-<i>key</i> <i>value</i> ...] [-<i>test</i> ...]
+</pre>
+
+<h2>Description</h2>
+<p>
+<b>enuf</b> is one small Python file, no dependencies, that does
+multi-objective optimization, planning, classification and regression
+over tabular data, from very few labels (default: 45). Column types
+are read from the csv header: uppercase first letter = numeric;
+trailing <b>+</b>/<b>-</b> = goal to maximize/minimize; <b>!</b> =
+class; <b>X</b> = ignore. Arguments are processed left to right:
+<b>-key value</b> sets an option; <b>-name</b> runs
+<b>test_name</b>, reseeding first.
+</p>
+
+<h2>Installation</h2>
+<pre>
+pip install enuf
+
+# the data: MOOT, a repository of multi-objective tables
+git clone https://github.com/timm/moot ~/gits/moot
+</pre>
+<p>
+enuf's defaults expect MOOT at <b>~/gits/moot</b>. pypy3 (optional)
+runs the test suite an order of magnitude faster than CPython.
+</p>
+
+<h2>Options</h2>
+<dl>
+<dt>-file F</dt>   <dd>csv table to load (default:
+                       ~/gits/moot/optimize/misc/auto93.csv)</dd>
+<dt>-seed I</dt>   <dd>random number seed (default: 1234567891)</dd>
+<dt>-budget I</dt> <dd>labels bought per run (default: 45)</dd>
+<dt>-start I</dt>  <dd>initial random labels (default: 4)</dd>
+<dt>-pool I</dt>   <dd>candidate rows the acquirer scores (default: 256)</dd>
+<dt>-check I</dt>  <dd>top test rows checked by validate (default: 5)</dd>
+<dt>-testRatio R</dt><dd>holdout fraction (default: .5)</dd>
+<dt>-bins I</dt>   <dd>bins per numeric column, planning (default: 5)</dd>
+<dt>-cuts I</dt>   <dd>quantile cuts per column, learning (default: 16)</dd>
+<dt>-voters I</dt> <dd>trees in the nn ensemble (default: 30)</dd>
+<dt>-p I</dt>      <dd>Minkowski distance exponent (default: 2)</dd>
+<dt>-cap I</dt>    <dd>training rows per class, classify (default: 200)</dd>
+<dt>-rcap I</dt>   <dd>training rows, regress (default: 1000)</dd>
+</dl>
+
+<h2>Commands</h2>
+<dl>
+<dt>-the</dt>      <dd>print the current options</dd>
+<dt>-tbl</dt>      <dd>load a table; show its shape and middle row</dd>
+<dt>-dist</dt>     <dd>distance sanity checks and nearest neighbours</dd>
+<dt>-classify</dt> <dd>ensemble vs 1nn accuracy on three class tasks</dd>
+<dt>-regress</dt>  <dd>ensemble vs 1nn error on three regressions</dd>
+<dt>-acquire</dt>  <dd>active learning vs random labelling</dd>
+<dt>-planner</dt>  <dd>show one table's plan rules and their win gain</dd>
+<dt>-planners</dt> <dd>5x2 cross-val of the planner; prints the mean
+                       win gain as a rounded percent</dd>
+<dt>-all</dt>      <dd>run every test</dd>
+</dl>
+
+<h2>Examples</h2>
+<pre>
+# what settings am I running?
+python3 -m enuf -the
+
+# plan rules for a car design table
+pypy3 enuf.py -file ~/gits/moot/optimize/misc/auto93.csv -planner
+
+# smaller label budget, different seed
+pypy3 enuf.py -budget 20 -seed 42 -acquire
+
+# the acquire result, over the 60 study data sets
+bash rq1.sh
+</pre>
+
+<h2>Files</h2>
+<dl>
+<dt>enuf.py</dt>  <dd>the program; also the documentation of record</dd>
+<dt>rq1.sh</dt>   <dd>reruns the paper's fig5 acquire result</dd>
+<dt>docs/index.html</dt> <dd>annotated, colored source listing</dd>
+</dl>
+
+<h2>See also</h2>
+<p>
+MOOT data: <a href="https://github.com/timm/moot">github.com/timm/moot</a>.
+Dev repo: <a href="https://github.com/timm/enuf-dev">github.com/timm/enuf-dev</a>.
+Source listing: <a href="https://timm.github.io/enuf/index.html">docs/index.html</a>.
+</p>
+
+<h2>Author</h2>
+<p>Tim Menzies &lt;timm@ieee.org&gt;. (c) 2027, MIT license.</p>
+
+<footer><span>enuf 0.3.0</span> <span>December 2026</span>
+<span>ENUF(1)</span></footer>
