@@ -170,7 +170,12 @@ def binned(tbl):
   cut = {at: labels(at, c) for at, c in cols.items()}
   # symbol labels are ranks, so their order means nothing: scale 1 makes
   # any mismatch hit `dist1b`'s cap of 1, i.e. 0/1 Hamming distance.
-  z = {at: 1 if type(c) is dict else 1 / (n - 1) for at, c in cols.items()}
+  # Numbers scale by the bins they got, not the `n` asked for: `borders`
+  # drops repeats, so a column of few distinct values keeps few bins and
+  # 1/(n-1) would shrink its whole range (a 0/1 Num would move 1/15 as
+  # far as the same column held as a Sym; a constant one, not at all).
+  z = {at: 1 if type(c) is dict else 1 / max(1, len(cut[at]) - 1)
+       for at, c in cols.items()}
   return z, lambda r: {at: label(cols[at], b, r[at])
                        for at, b in cut.items()}
 
