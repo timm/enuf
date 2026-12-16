@@ -283,30 +283,32 @@ def acquire(tbl, rows=None, score=moreBestThanRest):
   return lab
 
 # -- Planner --------------------------------------------------------------
-# `planner` retuns a function that changes `k`` fields in a rows.
-# Data is divided into  sqrt(n) `best` and remaining `rest`.
-# The bins of  row in a  group gains points, normalized by group size,
+# `planner` returns a function that changes `k` fields in a row.
+# Data is divided into sqrt(n) `best` and the remaining `rest`.
+# The bins of a row in a group gain points, normalized by group size,
 # incremented by the delta (mean y of other group) - y(row). For rows
 # in best, this adds gains; for rows in rest, it subtracts.
+def gains(best, rest, y, xbins):
+  W = {}
+  def vote(us, them):
+    mu = mean(map(y, them))
+    for r in us:
+      w = (mu - y(r)) / len(us)
+      for at in xbins:
+        if r[at] != "?":
+          k = (at, bin(xbins[at], r[at]))
+          W[k] = W.get(k, 0) + w
+  vote(best, rest)         # best rows add to the bins they hold
+  vote(rest, best)         # rest rows subtract from theirs
+  return sorted(((s, *k) for k, s in W.items() if s > 0), reverse=True)
+
 def planner(tbl, lab=None):
   lab = lab or tbl.rows
   t = clone(tbl, lab); y = lambda r: disty(t, r)
   lab = sorted(lab, key=y); n = int(sqrt(len(lab)))
-  best, rest = lab[:n], lab[n:]
   xbins = {at: borders(t.cols.all[at], [r[at] for r in lab], the.bins)
            for at in t.cols.x}
-  def gains():
-    d = {}
-    for rows, others in [(best, rest), (rest, best)]:
-      mu = mean(map(y, others))
-      normalized = 1 / len(rows)
-      for r in rows:
-        gain = (mu - y(r)) * normalized
-        for at in xbins:
-          if r[at] != "?":
-            k = (at, bin(xbins[at], r[at]))
-            d[k] = d.get(k, 0) + gain
-    return sorted(((s, *k) for k,s in d.items() if s > 0), reverse=True)
+  rules = gains(lab[:n], lab[n:], y, xbins)
   def plan(row, k):
     new, done = row[:], set()
     for _, at, v in rules:
@@ -315,8 +317,7 @@ def planner(tbl, lab=None):
       done.add(at)
       if bin(xbins[at], new[at]) != v: new[at] = v
     return new
-  rules = gains()
-  return rules, plan   
+  return rules, plan
 
 # -- Tests ----------------------------------------------------------------
 # `validate`: `acquire` on train, check `the.check` test rows the
