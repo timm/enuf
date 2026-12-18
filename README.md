@@ -43,14 +43,21 @@ only through the purchased labels.
     pip install enuf
 
     # the data: MOOT, a repository of multi-objective tables
-    git clone https://github.com/timm/moot ~/gits/moot
+    # --depth 1 skips 197MB of git history, not the data
+    git clone --depth 1 https://github.com/timm/moot ~/gits/moot
 
-Needs Python >= 3.10 (the code uses match statements); tested on
-CPython 3.14 and PyPy 3.12. pypy3 (optional) runs the test suite an
-order of magnitude faster than CPython, and is the intended engine
-for anything bigger than a demo. enuf's defaults expect MOOT at
-`~/gits/moot`; one sample table (auto93.csv) ships in the repo, so
-the demos run before MOOT is cloned:
+Optional, and worth it for anything bigger than a demo: pypy3 runs the
+test suite about three times faster (measured on `-all`: 7.8s under
+CPython 3.14, 2.3s under PyPy 3.12).
+
+    brew install pypy3          # macOS; or: apt install pypy3
+    pypy3 -m pip install enuf   # pypy has its own site-packages
+
+A CPython `pip install` is invisible to pypy3, so install under each
+interpreter you mean to use. Needs Python >= 3.10 (the code uses match
+statements). enuf's defaults expect MOOT at `~/gits/moot`; one sample
+table (auto93.csv) ships in the repo, so the demos run before MOOT is
+cloned:
 `python3 -m enuf -file auto93.csv -planner`.
 
 ## DATA FORMAT
@@ -104,7 +111,7 @@ settings; most results need no tuning.
 The tests are the documentation of record: each `test_x` in enuf.py
 is a worked example, run from the command line as `-x`. Each reseeds
 first, so runs are reproducible; several also assert, so `-all`
-doubles as a regression suite (seconds under pypy3).
+doubles as a regression suite (7.8s on CPython, 2.3s on pypy3).
 
 | command | what it shows |
 |---------|---------------|

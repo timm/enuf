@@ -93,13 +93,18 @@ to the ideal (1 for each +, 0 for each -); smaller is better, and
 pip install enuf
 
 # the data: MOOT, a repository of multi-objective tables
-git clone https://github.com/timm/moot ~/gits/moot
+# --depth 1 skips 197MB of git history, not the data
+git clone --depth 1 https://github.com/timm/moot ~/gits/moot
+
+# optional, ~3x faster: 7.8s -&gt; 2.3s on `-all`
+brew install pypy3          # macOS; or: apt install pypy3
+pypy3 -m pip install enuf   # pypy has its own site-packages
 </pre>
 <p>
 Needs Python &ge; 3.10 (the code uses match statements); tested on
-CPython 3.14 and PyPy 3.12. pypy3 (optional) runs the test suite an
-order of magnitude faster than CPython, and is the intended engine
-for anything bigger than a demo. enuf's defaults expect MOOT at
+CPython 3.14 and PyPy 3.12. A CPython <b>pip install</b> is invisible to
+pypy3, so install under each interpreter you mean to use.
+enuf's defaults expect MOOT at
 <b>~/gits/moot</b>; one sample table (auto93.csv) ships in the repo,
 so the demos run before MOOT is cloned:
 <b>python3 -m enuf -file auto93.csv -planner</b>.
