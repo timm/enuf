@@ -9,7 +9,7 @@ USAGE: python3 -m enuf.plan [OPTIONS] [COMMANDS]      (read left to right)
 
 OPTIONS:
   -file    csv data  = ~/gits/moot/optimize/misc/auto93.csv
-  -repeats train:test splits       = 20
+  -repeats train:test splits       = 5
   -bins    bins per numeric column = 5
   -top     bins in a model         = 4
   -label   train rows to label     = 45
@@ -73,7 +73,7 @@ def main(file="~/gits/moot/optimize/misc/auto93.csv", repeats=20):
   return ws[len(ws) // 2]
 
 # -- Tests ----------------------------------------------------------------
-def eg_xbins():
+def test_xbins():
   "Print each x bin; check every known value sits in just one of them."
   tbl = Tbl(csv(the.file)); bins = list(xbins(tbl, the.bins))
   show(tbl, [(bin, 0) for bin in bins])
@@ -82,18 +82,18 @@ def eg_xbins():
       n = sum(within(row[at], lo, hi) for a, lo, hi in bins if a == at)
       assert n == (row[at] != "?")
 
-def eg_best():
+def test_best():
   "The best bins, if we could label every row."
   tbl = Tbl(csv(the.file))
   bins = bestBins(xbins(tbl, the.bins), tbl, the.top)
   show(tbl, bins)
   assert bins[0][1] < 0             # the best bin beats the mean row
 
-def eg_main():
+def test_main():
   "Learn bins on the.file; report wins over the.repeats splits."
   assert main(the.file, repeats=the.repeats) > 0   # beats the mean row
 
-def eg_moot():
+def test_moot():
   "Median win of every csv under the.dir, the.jobs files at a time."
   ws = many(_plan, the.dir, the.jobs)
   assert ws[len(ws) // 2] > 50

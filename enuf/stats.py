@@ -53,7 +53,7 @@ def auc(pairs):
   return n / (2 * len(yes) * len(no) + 1e-32)
 
 # -- Tests ----------------------------------------------------------------
-def eg_same():
+def test_same():
   "A list is the same as a slightly noisy copy; not as a shifted copy."
   random.seed(1)
   a = [random.gauss(10, 2) for _ in range(50)]
@@ -62,7 +62,7 @@ def eg_same():
   assert same(a, near, the.cliff, the.conf)
   assert not same(a, [x + 3 for x in a], the.cliff, the.conf)
 
-def eg_rank():
+def test_rank():
   "Four treatments, two of them alike: three ranks."
   random.seed(1)
   g = lambda mu: [random.gauss(mu, 1) for _ in range(50)]
@@ -70,7 +70,7 @@ def eg_rank():
   print(" ", ranks := rank(d, the.cliff, the.conf))
   assert ranks == dict(a=1, b=1, c=2, d=3)
 
-def eg_auc():
+def test_auc():
   "A perfect ranking scores 1, a reversed one 0, all ties .5."
   yes = [(s, s > 5) for s in range(10)]
   assert auc(yes) == 1 and auc([(-s, w) for s, w in yes]) == 0

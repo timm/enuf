@@ -48,7 +48,7 @@ def regress(tbl, y, rows=None, cap=1000, cuts=16, voters=30):
   return guess
 
 # -- Tests ----------------------------------------------------------------
-def eg_weight():
+def test_weight():
   "Print how much each x column says about distance to the ideal."
   tbl = Tbl(csv(the.file))
   z, _, its = binned(tbl, tbl.rows, lambda r: disty(tbl, r), the.cuts)
@@ -68,12 +68,12 @@ def _regress(file):
              / (mean(abs(mu - y(r)) for r in test) + 1e-32)]
   return round(100 * mean(maes))
 
-def eg_regress():
+def test_regress():
   "MAE / MAE(mean), as a percent, on the.file over the.repeats splits."
   print(" ", m := _regress(the.file), the.file)
   assert m < 100
 
-def eg_moot():
+def test_moot():
   "MAE / MAE(mean) of every csv under the.dir, the.jobs at a time."
   maes = many(_regress, the.dir, the.jobs)
   assert maes[len(maes) // 2] < 100

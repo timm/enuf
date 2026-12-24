@@ -4,7 +4,8 @@
 # (c) 2027 Tim Menzies <timm@ieee.org>, MIT license
 import math
 from types import SimpleNamespace as o
-from .lib import cli, csv, discretize, EG
+from .lib import cli, csv, EG
+BIG = 1E32
 
 # -- Columns --------------------------------------------------------------
 Sym = dict                  # symbol -> how often it was seen
@@ -60,6 +61,12 @@ def clone(tbl, rows=[]):
   return Tbl([tbl.cols.names] + rows)
 
 # -- Bins -----------------------------------------------------------------
+def discretize(lst, bins=5):
+  "(lo, hi) for up to `bins` equal-frequency bins, -BIG to BIG; skips '?'."
+  lst = sorted(v for v in lst if v != "?")
+  cuts = sorted(set(lst[::max(1, len(lst) // bins)][:bins]))[1:]
+  return list(zip([-BIG] + cuts, cuts + [BIG]))
+
 def xbins(tbl, bins=5):
   "Yield (at, lo, hi) for every bin of every x column."
   for at in tbl.cols.x:
@@ -110,17 +117,17 @@ def validate(tbl, train, test, maker, score, label=45, check=5):
   return model, min(top, key=lambda r: disty(lab, r))
 
 # -- Tests ----------------------------------------------------------------
-def eg_num():
+def test_num():
   "A Num's mean and sd match the textbook answer."
   num = adds([2, 4, 4, 4, 5, 5, 7, 9])
   assert num[0] == 8 and round(num[1], 3) == 5
   assert round(sd(num), 3) == 2.138
 
-def eg_sym():
+def test_sym():
   "A Sym counts its symbols; '?' is skipped."
   assert adds("aaab?", Sym()) == {"a": 3, "b": 1}
 
-def eg_tbl():
+def test_tbl():
   "Column names say which columns are x, which are y goals."
   tbl = Tbl(csv(EG)); names = tbl.cols.names
   print("  x", *[names[at] for at in tbl.cols.x])
@@ -128,14 +135,21 @@ def eg_tbl():
   assert len(tbl.rows) == 398 and len(tbl.cols.x) == 4
   assert tbl.cols.y == {5: False, 6: True, 7: True}
 
-def eg_disty():
+def test_cuts():
+  "Bins run from -BIG to BIG; each starts where the last one ended."
+  bins = discretize(list(range(100)) + ["?"], 4)
+  print(" ", bins)
+  assert len(bins) == 4 and bins[0][0] == -BIG and bins[-1][1] == BIG
+  assert all(a[1] == b[0] for a, b in zip(bins, bins[1:]))
+
+def test_disty():
   "Sort rows by distance to the ideal; print the two best and worst."
   tbl = Tbl(csv(EG))
   rows = sorted(tbl.rows, key=lambda r: disty(tbl, r))
   for row in rows[:2] + rows[-2:]: print(f"  {disty(tbl, row):.2f}", row)
   assert 0 <= disty(tbl, rows[0]) < disty(tbl, rows[-1]) <= 1
 
-def eg_win():
+def test_win():
   "The best row wins 100; the average win is 0."
   tbl = Tbl(csv(EG))
   wins = sorted(map(win(tbl), tbl.rows))

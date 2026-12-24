@@ -103,7 +103,7 @@ def classify(tbl, rows=None, y=None, cap=200, cuts=16, voters=30):
   return votes
 
 # -- Tests ----------------------------------------------------------------
-def eg_binned():
+def test_binned():
   "Every x value gets a small integer label; '?' gets MISSING."
   tbl = Tbl(csv(the.file))
   z, bins, its = binned(tbl, tbl.rows, lambda r: 0, the.cuts)
@@ -122,12 +122,12 @@ def _classify(file):
                   for c in {k for _, k in got})]   # one class vs the rest
   return round(100 * mean(aucs))
 
-def eg_classify():
+def test_classify():
   "AUC, as a percent, on the.file over the.repeats splits."
   print(" ", a := _classify(the.file), the.file)
   assert a > 50
 
-def eg_moot():
+def test_moot():
   "AUC of every csv under the.dir, the.jobs files at a time."
   aucs = many(_classify, the.dir, the.jobs)
   assert aucs[len(aucs) // 2] > 50
