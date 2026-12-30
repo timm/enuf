@@ -1,0 +1,29 @@
+\begin{tabular}{@{}llrlrrr@{}}\toprule
+task & data & sets & learner & rank & mean & sd\\
+\midrule
+classify & non-SE & 22 & TabICL & 1 & 92.6 & 9\\
+classify & non-SE & 22 & LightGBM & 1 & 91.2 & 10\\
+classify & non-SE & 22 & ENUF & 1 & 89.4 & 10\\
+\midrule
+classify & SE & 15 & TabICL & 1 & 81.5 & 9\\
+classify & SE & 15 & LightGBM & 1 & 77.6 & 10\\
+classify & SE & 15 & ENUF & 1 & 77.4 & 10\\
+\midrule
+optimize & non-SE & 23 & LightGBM & 1 & 43.0 & 31\\
+optimize & non-SE & 23 & ENUF5 & 1 & 42.3 & 29\\
+optimize & non-SE & 23 & TabICL & 1 & 42.1 & 30\\
+optimize & non-SE & 23 & ENUF2 & 1 & 35.5 & 29\\
+\midrule
+optimize & SE & 9 & LightGBM & 1 & 39.5 & 30\\
+optimize & SE & 9 & ENUF5 & 1 & 38.6 & 33\\
+optimize & SE & 9 & TabICL & 1 & 37.7 & 23\\
+optimize & SE & 9 & ENUF2 & 2 & 27.6 & 20\\
+\midrule
+regress & non-SE & 24 & TabICL & 1 & 69.0 & 28\\
+regress & non-SE & 24 & LightGBM & 1 & 61.5 & 28\\
+regress & non-SE & 24 & ENUF & 1 & 54.2 & 26\\
+\midrule
+regress & SE & 11 & TabICL & 1 & 65.4 & 31\\
+regress & SE & 11 & ENUF & 1 & 62.3 & 31\\
+regress & SE & 11 & LightGBM & 1 & 59.8 & 35\\
+\bottomrule\end{tabular}
