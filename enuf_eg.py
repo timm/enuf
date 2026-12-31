@@ -119,8 +119,8 @@ def test_optimize():
   all = Tree(few, y, Num).here
   for r in rows[:3]:
     print(f"\nnow {y(r):.0f} (0 = ideal, average = {all.mu:.0f})")
-    for at,(g,v) in why(r).items():
-      print(f"  {100*g/all.spread():4.0f} ",
+    for at,(s,v) in why(r).items():
+      print(f"  {100*s/all.spread():4.0f} ",
             f"{few.names[at]}: {r[at]} -> {v}")
   for r in rows:               # plans only use values that exist
     for at,v in enumerate(new(r)):
@@ -152,15 +152,15 @@ def test_sym():
   print(sym); assert sym.has == dict(a=3, b=1) and sym.mid() == "a"
 
 def test_steps():
-  "steps sum to the leaf's (doubted) mean"
+  "steps sum to the guess made at the leaf"
   tbl,rows = half(the.file)
   y = yfun(tbl); tree = Tree(tbl, y, Num)
   for r in rows:
-    v, t = tree.here.mu, tree
+    guess, t = tree.here.mu, tree
     while t.bin:
       t  = t.yes if has(t.bin, r) else t.no
-      v += (t.here.mu - v) * t.here.n / (t.here.n + the.doubt)
-    assert abs(total(tree.here.mu, steps(tree, r)) - v) < 1e-9
+      guess += (t.here.mu - guess) * t.here.n / (t.here.n + the.doubt)
+    assert abs(total(tree.here.mu, steps(tree, r)) - guess) < 1e-9
   print(len(rows), "rows ok")
 
 def test_bins():

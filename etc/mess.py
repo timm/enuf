@@ -151,7 +151,7 @@ def test_chart():
   fig.text(.01, .012, "More is better in every panel. Legend: mean "
     "$\\pm$ sd (statistical rank within the panel); optimization adds "
     "mean columns changed (rounded down).\nENUF, ENUF5: use the "
-    "largest max(5, |x|/3) effects. ENUF2: stops after two changes.",
+    "largest max(5, |x|/3) scores. ENUF2: stops after two changes.",
     fontsize=7.5, color="#444")
   fig.tight_layout(rect=(0, .05, 1, 1))
   out = f"{HERE}/results/chart_{the.data}.pdf"

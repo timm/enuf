@@ -11,12 +11,12 @@ OPTIONS:
   --leaf    fewest rows in leaf = 3
   --bins    most bins per numeric column = 7
   --budget  rows to label       = 50
-  --doubt   distrust leaves smaller than this = 5
-  --few     distrust bins smaller than this   = 20
-  --rounds  passes over the bins              = 5
-  --rate    error fixed per pass              = 0.1
-  --top     use at least this many effects    = 5
-  --part    or 1/part of the x columns        = 3
+  --doubt   distrust branches with fewer rows = 5
+  --few     distrust bins with fewer rows     = 20
+  --rounds  visits to each bin                = 5
+  --rate    error fixed per visit             = 0.1
+  --top     keep at least this many columns   = 5
+  --part    or, if more, 1/part of them       = 3
   --tiny    hide splits worth under this %    = 3
   --show    width.decimals      = 6.0f
   --file    data, as csv = ~/gits/moot/optimize/misc/auto93.csv"""
@@ -83,13 +83,13 @@ class Num(Pretty):
     i.m2 += d * (v - i.mu)
   def spread(i): return i.m2   # n * variance
   def mid(i)   : return i.mu
-  def guess(i, _)  : return i.mu
+  def mean(i, _)   : return i.mu
   def gap(i, a, b) : return abs(norm(i, a) - norm(i, b))
   def show(i)  : return cell(i.mu)
-  def cut(i, xys, of):         # split is lo <= x < hi
+  def splits(i, xys, of):      # yes if lo <= x < hi
     xys, yes = sorted(xys, key=lambda xy: xy[0]), of()
-    step = max(1, len(xys) // the.bins)
-    ok   = {x for x,_ in xys[::step][:the.bins]}
+    size = max(1, len(xys) // the.bins)
+    ok   = {x for x,_ in xys[::size][:the.bins]}
     for n,(x,y) in enumerate(xys):
       if n and x != xys[n-1][0] and x in ok: yield yes, -BIG, x
       yes.add(y)
@@ -104,11 +104,11 @@ class Sym(Pretty):
   def add(i, v): i.n += 1; i.has[v] = i.has.get(v, 0) + 1
   def spread(i): return i.n - sum(n*n for n in i.has.values()) / i.n
   def mid(i)   : return max(i.has, key=i.has.get)
-  def guess(i, k)  : return i.has.get(k, 0) / i.n
+  def mean(i, k)   : return i.has.get(k, 0) / i.n # frequency
   def gap(i, a, b) : return a != b
   def show(i):
     k = i.mid(); return f"{cell(100*i.has[k] / i.n)}% {k}"
-  def cut(i, xys, of):         # split is x == lo == hi
+  def splits(i, xys, of):      # yes if x == lo == hi
     seen = {}
     for x,y in xys: seen.setdefault(x, of()).add(y)
     for x,yes in seen.items(): yield yes, x, x
@@ -144,21 +144,21 @@ def klass(tbl):                # regress, classify: the ! column
   return lambda r: r[at]
 
 # -- tree: split, recurse, show -------------------------------------
-def cuts(tbl, y, of):          # {column: (gain, best cut)}
+def splits(tbl, y, of):        # {column: (gain, best split)}
   out = {}
   for at in tbl.x:
     xys  = [(r[at], y(r)) for r in tbl.rows if r[at] != "?"]
     all  = adds((v for _,v in xys), of())
     most = 1E-12
-    for yes,lo,hi in tbl.cols[at].cut(xys, of):
+    for yes,lo,hi in tbl.cols[at].splits(xys, of):
       if min(yes.n, all.n - yes.n) >= the.leaf:
-        g = all.spread() - yes.spread() - (all - yes).spread()
-        if g > most: most, out[at] = g, (g, (at, lo, hi))
+        gain = all.spread() - yes.spread() - (all - yes).spread()
+        if gain > most: most, out[at] = gain, (gain, (at, lo, hi))
   return out
 
 def Tree(tbl, y, of):          # of = Num or Sym; summarizes y
   tree = o(here=adds(map(y, tbl.rows), of()), tbl=tbl,
-           seen=cuts(tbl, y, of), bin=None)
+           seen=splits(tbl, y, of), bin=None)
   if tree.seen:
     tree.bin = max(tree.seen.values(), key=lambda gc: gc[0])[1]
     yes, no = Tbl([tbl.names]), Tbl([tbl.names])
@@ -172,13 +172,13 @@ def has(bin, row):
   if row[at] == "?": return False
   return row[at] == lo if lo == hi else lo <= row[at] < hi
 
-def gain(tree):                # spread removed by this split
+def worth(tree):               # spread removed by this split
   if not tree.bin: return 0
   return tree.here.spread() - (tree.yes.here.spread() +
                                tree.no.here.spread())
 
 def share(tree, root):         # % of root's spread removed below
-  some = sum(map(gain, nodes(tree)))
+  some = sum(map(worth, nodes(tree)))
   return 100 * some / (root.here.spread() + 1E-32)
 
 def show(tree, txt="", lvl=0, root=None):
@@ -205,15 +205,15 @@ def strategy(tree):            # {column: % of spread removed}
   for t in nodes(tree):
     if t.bin:
       s = tree.tbl.names[t.bin[0]]
-      out[s] = out.get(s, 0) + 100*gain(t) / tree.here.spread()
+      out[s] = out.get(s, 0) + 100*worth(t) / tree.here.spread()
   return dict(sorted(out.items(), key=lambda kv: -kv[1]))
 
-# -- use the tree: all return {column: effect} ------------------
+# -- score the columns, for one row ------------------------------
 def nodes(tree):
   yield tree
   if tree.bin: yield from nodes(tree.yes); yield from nodes(tree.no)
 
-def bins(tree):                # from all cuts seen, all nodes
+def bins(tree):                # from all splits seen, all nodes
   seen = {}
   for t in nodes(tree):
     for _,(at,lo,hi) in t.seen.values():
@@ -222,78 +222,78 @@ def bins(tree):                # from all cuts seen, all nodes
     vs = list(vs) if sym else [-BIG, *sorted(vs), BIG]
     for lo,hi in zip(vs, vs if sym else vs[1:]): yield at, lo, hi
 
-def steps(tree, row, k=None):  # moves, from root to row's leaf
-  v, out = tree.here.guess(k), {}
+def steps(tree, row, k=None):  # {column: sum of its steps}
+  guess, out = tree.here.mean(k), {}
   while tree.bin:
     at   = tree.bin[0]
     tree = tree.yes if has(tree.bin, row) else tree.no
     n    = tree.here.n
-    step = (tree.here.guess(k) - v) * n / (n + the.doubt)
+    step = (tree.here.mean(k) - guess) * n / (n + the.doubt)
     out[at] = out.get(at, 0) + step
-    v   += step
+    guess += step
   return out
 
-def Points(rows, y, bins):     # {bin: points}; sums to y
+def binScores(rows, y, bins):  # {bin: score}, for one class
   mu     = sum(map(y, rows)) / len(rows)
   error  = [y(r) - mu for r in rows]
   inside = {b: [n for n,r in enumerate(rows) if has(b, r)]
             for b in bins}
-  points = dict.fromkeys(inside, 0)
+  scores = dict.fromkeys(inside, 0)
   for _ in range(the.rounds):
     for b,ns in inside.items():
       d = the.rate * sum(error[n] for n in ns) / (len(ns) + the.few)
-      points[b] += d
+      scores[b] += d
       for n in ns: error[n] -= d
-  return points
+  return scores
 
-def gaps(tree, row, want):     # gains, times distance to want
-  return {at: g * (1 if row[at] == "?" else
-                   tree.tbl.cols[at].gap(row[at], want[at]))
-          for at,(g,_) in tree.seen.items() if at in want}
+def gainGaps(tree, row, middle): # {column: gain * gap}
+  return {at: gain * (1 if row[at] == "?" else
+                      tree.tbl.cols[at].gap(row[at], middle[at]))
+          for at,(gain,_) in tree.seen.items() if at in middle}
 
-def top(tree, e):              # just the largest effects
-  most = max(the.top, ceil(len(tree.tbl.x) / the.part))
-  ats  = sorted(e, key=lambda at: -abs(e[at]))
-  return {at: e[at] for at in ats[:most] if e[at]}
+def top(tree, scores):         # just the largest scores
+  keep = max(the.top, ceil(len(tree.tbl.x) / the.part))
+  ats  = sorted(scores, key=lambda at: -abs(scores[at]))
+  return {at: scores[at] for at in ats[:keep] if scores[at]}
 
 # -- three tasks: tree first, then add, vote, or set ----------------
-# why(row) = the effects used. Answers come only from those.
-def total(start, effects): return start + sum(effects.values())
+# why(row) = the scores kept. Answers come only from those.
+def total(start, scores): return start + sum(scores.values())
 
-def regressor(tbl, y):         # row -> start, effects
+def regressor(tbl, y):         # row -> start, scores
   tree = Tree(tbl, y, Num)
   return lambda row: (tree.here.mu, top(tree, steps(tree, row)))
 
-def classifier(tbl, y):        # row -> {class: (start, effects)}
+def classifier(tbl, y):        # row -> {class: (start, scores)}
   tree   = Tree(tbl, y, Sym)
   bs     = list(bins(tree))
-  points = {k: Points(tbl.rows, lambda r: y(r) == k, bs)
+  scored = {k: binScores(tbl.rows, lambda r: y(r) == k, bs)
             for k in tree.here.has}
   def one(row, k, held):
-    e = {at: v/2 for at,v in steps(tree, row, k).items()}
-    for b in held: e[b[0]] = e.get(b[0], 0) + points[k][b]
-    return tree.here.guess(k), top(tree, e)
+    out = {at: v/2 for at,v in steps(tree, row, k).items()}
+    for b in held: out[b[0]] = out.get(b[0], 0) + scored[k][b]
+    return tree.here.mean(k), top(tree, out)
   def why(row):
     held = [b for b in bs if has(b, row)]
-    return {k: one(row, k, held) for k in points}
+    return {k: one(row, k, held) for k in scored}
   return why
 
-def optimizer(tbl, y):         # row -> {column: (gap, new value)}
+def optimizer(tbl, y):         # row -> {column: (score, new value)}
   tree = best = Tree(tbl, y, Num)
   while best.bin:
     best = min(best.yes, best.no, key=lambda t: t.here.mu)
-  want = {at: snap(tbl, at, best.tbl.cols[at].mid())
-          for at in tree.seen if best.tbl.cols[at].n}
+  middle = {at: snap(tbl, at, best.tbl.cols[at].mid())
+            for at in tree.seen if best.tbl.cols[at].n}
   def why(row):
-    e = top(tree, gaps(tree, row, want))
-    return {at: (e[at], want[at]) for at in e}
+    kept = top(tree, gainGaps(tree, row, middle))
+    return {at: (kept[at], middle[at]) for at in kept}
   return why
 
 def regress(tbl, y):           # row -> number
   why = regressor(tbl, y)
   return lambda row: total(*why(row))
 
-def classify(tbl, y):          # row -> {class: score}
+def classify(tbl, y):          # row -> {class: total}
   why = classifier(tbl, y)
   return lambda row: {k: total(*why1) for k,why1 in why(row).items()}
 
@@ -305,10 +305,10 @@ def optimize(tbl, y):          # row -> better row
             for at,v in enumerate(row)]
   return plan
 
-def tactics(tbl, row, start, effects, scale=1): # print the sum
+def tactics(tbl, row, start, scores, scale=1): # print the sum
   v = start
   print(f"{'':>8} {scale*v:8.1f}  start: the average")
-  for at,d in effects.items():
+  for at,d in scores.items():
     v += d
     print(f"{scale*d:+8.1f} {scale*v:8.1f} ",
           f"{tbl.names[at]} = {row[at]}")

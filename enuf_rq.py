@@ -126,36 +126,36 @@ def pmap(f, xs):               # run f on many cores, biggest first
 ALL, C, O = TASKS, TASKS[1:2], TASKS[2:]
 MANY      = 10**6
 
-def splits(tree):              # as bins, but only from winning cuts
+def winners(tree):             # as bins, but only from winning splits
   for t in nodes(tree): t.seen = {0: (0, t.bin)} if t.bin else {}
   return bins(tree)
 
-def far01(tree, row, want):    # as gaps, but all gains are the same
-  return {at: g / tree.seen[at][0]
-          for at,g in gaps(tree, row, want).items()}
+def justGaps(tree, row, middle): # as gainGaps, but no gains
+  return {at: score / tree.seen[at][0]
+          for at,score in gainGaps(tree, row, middle).items()}
 
 MAIN = {"ENUF" : (ALL, {}, {}),
         "ENUF2": (O, dict(top=2, part=MANY), {})}
 
 ABLATE = {
   "ENUF"                 : (ALL, {}, {}),
-  "top 1 effect"         : (ALL, dict(top=1, part=MANY), {}),
-  "top 3 effects"        : (ALL, dict(top=3, part=MANY), {}),
-  "top 5 effects"        : (ALL, dict(part=MANY), {}),
-  "all effects"          : (ALL, dict(top=MANY), {}),
+  "top 1 column"         : (ALL, dict(top=1, part=MANY), {}),
+  "top 3 columns"        : (ALL, dict(top=3, part=MANY), {}),
+  "top 5 columns"        : (ALL, dict(part=MANY), {}),
+  "all columns"          : (ALL, dict(top=MANY), {}),
   "3 bins"               : (ALL, dict(bins=3), {}),
   "16 bins"              : (ALL, dict(bins=16), {}),
   "1 row per leaf"       : (ALL, dict(leaf=1), {}),
   "10 rows per leaf"     : (ALL, dict(leaf=10), {}),
-  "trust small leaves"   : (TASKS[:2], dict(doubt=0), {}),
+  "trust small branches" : (TASKS[:2], dict(doubt=0), {}),
   "trust small bins"     : (C, dict(few=0), {}),
   "1 round"              : (C, dict(rounds=1), {}),
   "20 rounds"            : (C, dict(rounds=20), {}),
-  "steps, no points"     : (C, dict(rounds=0), {}),
-  "points, no steps"     : (C, {}, dict(steps=lambda *_: {})),
-  "only the winning cuts": (C, {}, dict(bins=splits)),
+  "steps, no bin scores" : (C, dict(rounds=0), {}),
+  "bin scores, no steps" : (C, {}, dict(steps=lambda *_: {})),
+  "only winning splits"  : (C, {}, dict(bins=winners)),
   "do not snap"          : (O, {}, dict(snap=lambda tbl, at, v: v)),
-  "ignore gains"         : (O, {}, dict(gaps=far01))}
+  "ignore gains"         : (O, {}, dict(gainGaps=justGaps))}
 
 def variant(arm, f, *l):       # run f(*l) with enuf changed, briefly
   _, sets, funs = arm
@@ -278,7 +278,7 @@ def explained(job):            # columns used to explain one row
            median(map(size, test[:200])), len(tbl.x))]
 
 def test_rq4():
-  "is enuf understandable? count effects in an explanation"
+  "is enuf understandable? count columns in an explanation"
   rows = run_all("design", "rq4", explained)
   print(f"\n{'task':9}{'sets':>5}  percentiles: 10  30  50  70  90")
   for (task,),rs in groups(rows, 1).items():
