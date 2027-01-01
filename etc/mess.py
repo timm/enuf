@@ -98,18 +98,17 @@ def test_rival():
 
 # -- charts, tables -------------------------------------------------
 STYLE = {"TabICL": ("#111111", 1.2), "LightGBM": ("#2563a8", 1.1),
-         "ENUF": ("#c22f2f", 2), "ENUF2": ("#d98200", 1.4)}
-YARD  = {"regress": ("regression", "100 (1 - MAE/MAE0)", -40, 104),
-         "classify": ("classification", "macro AUC", 0, 104),
-         "optimize": ("optimization", "improvement", -20, 155)}
+         "ENUF": ("#c22f2f", 2), "less-than-ENUF": ("#d98a00", 1.2)}
+SCORE = "\n(scored via\nEquation %s)" # equation numbers: see paper
+YARD  = {"classify": ("classification" + SCORE % 12, "auc", 0, 104),
+         "regress" : ("regression"     + SCORE % 13, "fit", -40, 104),
+         "optimize": ("optimization"   + SCORE % 14, "win", -20, 200)}
 KIND  = {"se": "SE", "nonse": "non-SE"}
 
 def results(data):
   file = dict(design="rq3", holdout="rq6")[data]
   rows = list(saved(f"{HERE}/results/{file}.tsv"))
   return groups(rows + rivals(rows), 1, 2)
-
-def label(task, k): return k + "5" * (k + task == "ENUFoptimize")
 
 def test_chart():
   "draw results/chart_design.pdf (or holdout: see --data)"
@@ -118,10 +117,15 @@ def test_chart():
   from matplotlib.ticker import MaxNLocator
   plt.rcParams.update({"font.size": 9})
   got = results(the.data)
-  fig, axs = plt.subplots(3, 2, figsize=(11, 8.5))
-  for row,task in zip(axs, TASKS):
+  fig, axs = plt.subplots(3, 3, figsize=(9, 6.1),
+                          width_ratios=(.25, 1, 1),
+                          height_ratios=(1, 1, 1.5))
+  for row,task in zip(axs, YARD):
     name, yard, lo, hi = YARD[task]
-    for ax,kind in zip(row, KIND):
+    row[0].axis("off")         # column 0 just names the task
+    row[0].text(0, .5, name, fontsize=10, va="center", ha="center",
+                linespacing=1.5)
+    for ax,kind in zip(row[1:], KIND):
       who   = {k[0]: {r[3]: r for r in v}
                for k,v in groups(got[task, kind], 4).items()}
       files = sorted(who["TabICL"], key=lambda f: who["TabICL"][f][5])
@@ -129,17 +133,17 @@ def test_chart():
       ranks = rank({k: [-y for y in v] for k,v in ys.items()})
       for k in sorted(ys, key=lambda k: -mean(ys[k])):
         num = adds(ys[k], Num()); sd = (num.m2 / (num.n - 1)) ** .5
-        txt = (f"{label(task, k)}  {num.mu:.0f}$\\pm${sd:.0f}"
+        txt = (f"{k}  {num.mu:.0f}$\\pm${sd:.0f}"
                f"  (rank {ranks[k]})")
-        if task == "optimize":  # 1.98 shows as 2; 6.5 as 6
-          n = int(round(mean(r[7] for r in who[k].values()), 1))
-          txt += f" ({n} changes)"
+        if task == "optimize":
+          n = mean(r[7] for r in who[k].values())
+          txt += f" ({n:.1f} changes)"
         ax.plot(range(num.n), ys[k], color=STYLE[k][0], label=txt,
                 lw=STYLE[k][1], marker="o", ms=2.2)
-      ax.set_title(f"{name}, {KIND[kind]} data ({len(files)} sets)",
+      ax.set_title(f"{KIND[kind]} data ({len(files)} sets)",
                    loc="left", fontsize=10)
       ax.set_ylabel(yard); ax.set_ylim(lo, hi)
-      if task == "optimize": ax.set_yticks(range(-20, 101, 20))
+      if task == "optimize": ax.set_yticks(range(0, 101, 25))
       ax.xaxis.set_major_locator(MaxNLocator(integer=True))
       ax.grid(axis="y", color="#000", alpha=.18, lw=.5)
       ax.legend(fontsize=7, edgecolor="none", labelspacing=.2,
@@ -147,13 +151,8 @@ def test_chart():
                 (task, kind, the.data) == ("regress", "nonse", "design")
                 else "lower right")
       for q in ("top", "right"): ax.spines[q].set_visible(False)
-  for ax in axs[-1]: ax.set_xlabel("data sets, sorted by TabICL")
-  fig.text(.01, .012, "More is better in every panel. Legend: mean "
-    "$\\pm$ sd (statistical rank within the panel); optimization adds "
-    "mean columns changed (rounded down).\nENUF, ENUF5: use the "
-    "largest max(5, |x|/3) scores. ENUF2: stops after two changes.",
-    fontsize=7.5, color="#444")
-  fig.tight_layout(rect=(0, .05, 1, 1))
+  for ax in axs[-1][1:]: ax.set_xlabel("data sets, sorted by TabICL")
+  fig.tight_layout()           # the paper's caption explains the rest
   out = f"{HERE}/results/chart_{the.data}.pdf"
   fig.savefig(out); print("wrote", out)
 
@@ -169,7 +168,7 @@ def test_latex():
       ranks = rank({k: [-y for y in v] for k,v in who.items()}); p(r"\midrule")
       for k in sorted(who, key=lambda k: -mean(who[k])):
         num = adds(who[k], Num())
-        p(f"{task} & {KIND[kind]} & {num.n} & {label(task, k)} & {ranks[k]} &",
+        p(f"{task} & {KIND[kind]} & {num.n} & {k} & {ranks[k]} &",
           rf"{num.mu:.1f} & {(num.m2/(num.n-1))**.5:.0f}\\")
     p(r"\bottomrule\end{tabular}")
   print("wrote", out)

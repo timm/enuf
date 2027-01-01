@@ -66,8 +66,7 @@ def demo(file, goal, of):
   names,*rows = csv(file)
   few  = random.sample(rows, min(the.budget, len(rows)))
   tbl  = Tbl([names, *few])
-  tree = Tree(tbl, goal(tbl), of)
-  show(tree); print("\n%:", pretty(strategy(tree)))
+  strategy(Tree(tbl, goal(tbl), of))
 
 def test_ytree():
   "show a tree for optimization (goals: + and - columns)"
@@ -91,23 +90,24 @@ def test_regress():
   "error, as % of guessing the mean; why, for one row"
   tbl,rows = half(the.reg)
   y = klass(tbl); mu = mean(map(y, tbl.rows))
-  why = regressor(tbl, y)
-  err = 100 * (sum(abs(total(*why(r)) - y(r)) for r in rows) /
+  model = Model(tbl, y, Num)
+  err = 100 * (sum(abs(modelGuess(model, r) - y(r)) for r in rows) /
                sum(abs(mu - y(r)) for r in rows))
   print(cell(err), "% error\n")
-  tactics(tbl, rows[0], *why(rows[0]))
+  tactics(model, rows[0])
   print("actual:", y(rows[0]))
   assert err < 100
 
 def test_classify():
   "% of rows given the right class; why, for one row"
   tbl,rows = half(the.cls)
-  y = klass(tbl); why = classifier(tbl, y)
-  def best(r): d = why(r); return max(d, key=lambda k: total(*d[k]))
+  y = klass(tbl); guess = classify(tbl, y)
+  def best(r): d = guess(r); return max(d, key=d.get)
   right = 100 * mean(best(r) == y(r) for r in rows)
   print(cell(right), "% right")
-  for k,why1 in why(rows[0]).items():
-    print(f"\n{k}"); tactics(tbl, rows[0], *why1, 100)
+  model = Model(tbl, y, Sym)
+  for k in model.tree.here.klasses():
+    print(f"\n{k}"); tactics(model, rows[0], k, 100)
   print("\nguess:", best(rows[0]), "actual:", y(rows[0]))
   assert right > 50
 
@@ -115,13 +115,12 @@ def test_optimize():
   "what to change, for a few rows"
   tbl,rows = half(the.file)
   few = Tbl([tbl.names, *tbl.rows[:the.budget]])
-  y   = yfun(few); why = optimizer(few, y); new = optimize(few, y)
-  all = Tree(few, y, Num).here
+  y   = yfun(few); new = optimize(few, y)
+  mu  = mean(map(y, few.rows))
   for r in rows[:3]:
-    print(f"\nnow {y(r):.0f} (0 = ideal, average = {all.mu:.0f})")
-    for at,(s,v) in why(r).items():
-      print(f"  {100*s/all.spread():4.0f} ",
-            f"{few.names[at]}: {r[at]} -> {v}")
+    print(f"\nnow {y(r):.0f} (0 = ideal, average = {mu:.0f})")
+    for at,v in enumerate(new(r)):
+      if v != r[at]: print(f"  {few.names[at]}: {r[at]} -> {v}")
   for r in rows:               # plans only use values that exist
     for at,v in enumerate(new(r)):
       assert v == r[at] or v in {r1[at] for r1 in few.rows}
@@ -151,28 +150,25 @@ def test_sym():
   sym = adds("aaab", Sym())
   print(sym); assert sym.has == dict(a=3, b=1) and sym.mid() == "a"
 
-def test_steps():
-  "steps sum to the guess made at the leaf"
-  tbl,rows = half(the.file)
-  y = yfun(tbl); tree = Tree(tbl, y, Num)
-  for r in rows:
-    guess, t = tree.here.mu, tree
-    while t.bin:
-      t  = t.yes if has(t.bin, r) else t.no
-      guess += (t.here.mu - guess) * t.here.n / (t.here.n + the.doubt)
-    assert abs(total(tree.here.mu, steps(tree, r)) - guess) < 1e-9
-  print(len(rows), "rows ok")
-
 def test_bins():
-  "every known value falls into exactly one bin"
-  tbl  = Tbl(csv(the.cls)); tree = Tree(tbl, klass(tbl), Sym)
-  bs   = list(bins(tree))
-  for at in {b[0] for b in bs}:
-    if type(tbl.cols[at]) is Num:
-      for r in tbl.rows:
-        n = sum(has(b, r) for b in bs if b[0] == at)
-        assert n == (r[at] != "?")
-  print(len(bs), "bins ok")
+  "each known value is in one range; bins know their rows"
+  tbl   = Tbl(csv(the.cls))
+  model = Model(tbl, klass(tbl), Sym)
+  for n,r in enumerate(tbl.rows):
+    ats = [b.at for b in modelBins(model, r) if b.test]
+    assert sorted(ats) == [at for at in tbl.x if r[at] != "?"]
+    assert all(n in b.rows for b in modelBins(model, r))
+  print(len(model.columnBins), "column bins ok")
+
+def test_totals():
+  "column totals, plus the average, fix some of the error"
+  tbl,_ = half(the.reg)
+  y     = klass(tbl); model = Model(tbl, y, Num)
+  mu    = model.tree.here.mu
+  guess = lambda r: mu + sum(modelTotals(model, r).values())
+  was   = mean((y(r) - mu)       ** 2 for r in tbl.rows)
+  now   = mean((y(r) - guess(r)) ** 2 for r in tbl.rows)
+  print(f"squared error {was:.1f} -> {now:.1f}"); assert now < was
 
 def test_stats():
   "same, rank and auc do as they should"

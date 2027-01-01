@@ -126,36 +126,29 @@ def pmap(f, xs):               # run f on many cores, biggest first
 ALL, C, O = TASKS, TASKS[1:2], TASKS[2:]
 MANY      = 10**6
 
-def winners(tree):             # as bins, but only from winning splits
-  for t in nodes(tree): t.seen = {0: (0, t.bin)} if t.bin else {}
-  return bins(tree)
+def justColumnBins(model, row): # as modelBins, but skip the tree
+  return [b for b in model.columnBins if has(b.test, row)]
 
-def justGaps(tree, row, middle): # as gainGaps, but no gains
-  return {at: score / tree.seen[at][0]
-          for at,score in gainGaps(tree, row, middle).items()}
-
-MAIN = {"ENUF" : (ALL, {}, {}),
-        "ENUF2": (O, dict(top=2, part=MANY), {})}
+MAIN = {"ENUF"          : (ALL, {}, {}),
+        "less-than-ENUF": (O, dict(top=3, part=MANY), {})}
 
 ABLATE = {
-  "ENUF"                 : (ALL, {}, {}),
-  "top 1 column"         : (ALL, dict(top=1, part=MANY), {}),
-  "top 3 columns"        : (ALL, dict(top=3, part=MANY), {}),
-  "top 5 columns"        : (ALL, dict(part=MANY), {}),
-  "all columns"          : (ALL, dict(top=MANY), {}),
-  "3 bins"               : (ALL, dict(bins=3), {}),
-  "16 bins"              : (ALL, dict(bins=16), {}),
-  "1 row per leaf"       : (ALL, dict(leaf=1), {}),
-  "10 rows per leaf"     : (ALL, dict(leaf=10), {}),
-  "trust small branches" : (TASKS[:2], dict(doubt=0), {}),
-  "trust small bins"     : (C, dict(few=0), {}),
-  "1 round"              : (C, dict(rounds=1), {}),
-  "20 rounds"            : (C, dict(rounds=20), {}),
-  "steps, no bin scores" : (C, dict(rounds=0), {}),
-  "bin scores, no steps" : (C, {}, dict(steps=lambda *_: {})),
-  "only winning splits"  : (C, {}, dict(bins=winners)),
-  "do not snap"          : (O, {}, dict(snap=lambda tbl, at, v: v)),
-  "ignore gains"         : (O, {}, dict(gainGaps=justGaps))}
+  "ENUF"             : (ALL, {}, {}),
+  "top 1 column"     : (ALL, dict(top=1, part=MANY), {}),
+  "top 3 columns"    : (ALL, dict(top=3, part=MANY), {}),
+  "top 5 columns"    : (ALL, dict(part=MANY), {}),
+  "all columns"      : (ALL, dict(top=MANY), {}),
+  "3 bins"           : (ALL, dict(bins=3), {}),
+  "16 bins"          : (ALL, dict(bins=16), {}),
+  "1 row per leaf"   : (ALL, dict(leaf=1), {}),
+  "10 rows per leaf" : (ALL, dict(leaf=10), {}),
+  "trust small bins" : (ALL, dict(few=0), {}),
+  "1 round"          : (ALL, dict(rounds=1), {}),
+  "20 rounds"        : (ALL, dict(rounds=20), {}),
+  "swap the rates"   : (ALL, dict(rate=the.krate, krate=the.rate), {}),
+  "just tree bins"   : (ALL, {}, dict(modelColumnBins=lambda _: [])),
+  "just column bins" : (ALL, {}, dict(modelBins=justColumnBins)),
+  "do not snap"      : (O, {}, dict(optimizeSnap=lambda tbl,at,v: v))}
 
 def variant(arm, f, *l):       # run f(*l) with enuf changed, briefly
   _, sets, funs = arm
@@ -188,10 +181,16 @@ def saved(file):               # rows, as written by save
 def rivals(rows):              # saved scores, for the same tables
   seen, out = {tuple(r[:4]) for r in rows}, {}
   for f in [f"{HERE}/etc/rivals.tsv", # reruns override old scores
-            *sorted(glob(f"{HERE}/results/rerun_*.tsv"))]:
+            *sorted(glob(f"{HERE}/tables/rerun_*.tsv"))]:
     for r in saved(f):
       if r[:4] in seen: out[r[:5]] = r
   return list(out.values())
+
+def runtimes(rows):            # secs to learn, then apply; all folds
+  print("\ntotal secs, over all tables")
+  for (who,),rs in groups(rows, 4).items():
+    print(f"  {who:15}{10 * sum(r[6] for r in rs):9.1f}  "
+          f"({len({(r[1], r[3]) for r in rs})} problems)")
 
 def run_all(set, file, f=main):
   t0   = time.time()
@@ -208,7 +207,7 @@ def groups(rows, *ats):        # {(values of ats): rows}
 
 def report(rows):              # who wins, for each task and kind?
   print(f"\n{'task':9}{'kind':6}{'sets':>5}  {'who':9}{'rank':>4}",
-        f"{'mean':>6}{'sd':>5}{'secs':>9}{'changes':>8}")
+        f"{'mean':>6}{'sd':>5}{'secs':>9}{'total':>9}{'changes':>8}")
   for (task,kind),rs in sorted(groups(rows, 1, 2).items()):
     who  = {k[0]: v for k,v in groups(rs, 4).items()}
     ranks = rank({k: [-r[5] for r in v] for k,v in who.items()})
@@ -217,7 +216,8 @@ def report(rows):              # who wins, for each task and kind?
       xs = adds([r[5] for r in who[k]], Num())
       sd = (xs.m2 / max(1, xs.n - 1)) ** .5
       print(f"{task:9}{kind:6}{xs.n:5}  {k:9}{ranks[k]:4}",
-            f"{xs.mu:6.1f}{sd:5.0f}{median(r[6] for r in who[k]):9.3f}",
+            f"{xs.mu:6.1f}{sd:5.0f}{median(r[6] for r in who[k]):9.3f}"
+            f"{10 * sum(r[6] for r in who[k]):9.1f}", # all folds
             f"{mean(r[7] for r in who[k]):7.1f}" if task[0] == "o"
             else "")
 
@@ -250,7 +250,7 @@ def test_rq2():
   "is enuf fast? secs per fold, one table at a time (slow to run)"
   was, the.jobs = the.jobs, 1
   rows = run_all("design", "rq2"); the.jobs = was
-  rows += rivals(rows)
+  rows += rivals(rows); report(rows); runtimes(rows)
   for (task,),rs in groups(rows, 1).items():
     print(f"\n{task}, median secs per fold")
     for (who,),rs1 in groups(rs, 4).items():
@@ -266,14 +266,15 @@ def explained(job):            # columns used to explain one row
   if job.task == "optimize": train = train[:the.budget]
   few  = Tbl([tbl.names, *train[:the.train]])
   y1   = yfun(few) if job.task == "optimize" else y
-  why  = {"regress": regressor, "classify": classifier,
-          "optimize": optimizer}[job.task](few, y1)
-  def size(r):
-    w = why(r)
-    if job.task == "regress" : return len(w[1])
-    if job.task == "classify": return len(max(w.values(),
-                                     key=lambda w1: total(*w1))[1])
-    return len(w)
+  if job.task == "optimize":
+    plan = optimize(few, y1)
+    size = lambda r: sum(a != b for a,b in zip(r, plan(r)))
+  else:
+    model = Model(few, y1, Sym if job.task == "classify" else Num)
+    def size(r):               # for classes, explain the winner
+      k = max(model.tree.here.klasses(),
+              key=lambda k: modelGuess(model, r, k))
+      return len(modelTop(model, modelTotals(model, r, k)))
   return [(job.set, job.task, job.kind, job.file, "ENUF",
            median(map(size, test[:200])), len(tbl.x))]
 
@@ -301,6 +302,8 @@ def test_rq5():
 
 def test_rq6():
   "do these results hold on tables never used to design enuf?"
-  rows = run_all("holdout", "rq6"); report(rows + rivals(rows))
+  was, the.jobs = the.jobs, 1  # one at a time, for clean runtimes
+  rows = run_all("holdout", "rq6"); the.jobs = was
+  rows += rivals(rows); report(rows); runtimes(rows)
 
 if __name__ == "__main__": cli(the, globals())
